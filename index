@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MJML 💖</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Dancing+Script:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg1:#0d0221;
+    --bg2:#1a0836;
+    --pink:#ff6fa5;
+    --pink-light:#ffb3d1;
+    --text:#f3e6f0;
+  }
+  *{ margin:0; padding:0; box-sizing:border-box; }
+  html, body{
+    width:100%; min-height:100%;
+    background: radial-gradient(ellipse at center, var(--bg2) 0%, var(--bg1) 100%);
+    font-family:'Poppins', sans-serif;
+    color: var(--text);
+    overflow-x:hidden;
+  }
+
+  #wrapper{
+    max-width:1000px;
+    margin:0 auto;
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    padding:30px 24px;
+  }
+
+  #layout{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    width:100%;
+    flex-wrap:wrap;
+    position:relative;
+  }
+
+  /* ---------- Panel de texto ---------- */
+  #textPanel{
+    flex:1 1 300px;
+    min-width:260px;
+    position:relative;
+    z-index:2;
+    opacity:0;
+    animation: panelIn 1.4s ease forwards .4s;
+  }
+  @keyframes panelIn{
+    from{ opacity:0; transform: translateY(12px); }
+    to{ opacity:1; transform: translateY(0); }
+  }
+  #textPanel h1{
+    font-family:'Dancing Script', cursive;
+    font-size:clamp(24px, 3.4vw, 32px);
+    font-weight:700;
+    margin-bottom:18px;
+    color: var(--pink-light);
+    text-shadow: 0 0 14px rgba(255,111,165,.55);
+  }
+  #message{
+    font-size:15px;
+    line-height:1.85;
+    color:#e6d7e3;
+    margin-bottom:30px;
+    white-space:pre-line;
+  }
+  #counterLabel{
+    font-size:15px;
+    margin-bottom:8px;
+    display:flex;
+    align-items:center;
+    gap:6px;
+    color:#e6d7e3;
+  }
+  #counterLabel .tinyheart{
+    color:var(--pink);
+    font-size:14px;
+  }
+  #counter{
+    font-size:clamp(15px, 2vw, 19px);
+    font-weight:600;
+    color:#ffd9e8;
+    border-top:2px solid rgba(255,179,209,0.5);
+    padding-top:14px;
+    display:flex;
+    flex-wrap:wrap;
+    gap:4px;
+    letter-spacing:.2px;
+  }
+  #counter .num{
+    color:#ff8fc7;
+    font-weight:700;
+    text-shadow: 0 0 8px rgba(255,111,165,.5);
+  }
+
+  /* ---------- Árbol (canvas) ---------- */
+  #treeBox{
+    flex:1 1 380px;
+    min-width:280px;
+    position:relative;
+    height:460px;
+  }
+  canvas#tree{
+    width:100%;
+    height:100%;
+    display:block;
+  }
+
+  #hint{
+    position:fixed;
+    bottom:12px; left:50%;
+    transform:translateX(-50%);
+    font-size:12px;
+    color:rgba(255,255,255,0.35);
+    letter-spacing:.5px;
+    pointer-events:none;
+  }
+
+  #restartBtn{
+    position:fixed;
+    top:16px; right:16px;
+    background: rgba(255,111,165,0.15);
+    border:1px solid rgba(255,111,165,0.5);
+    color: var(--pink-light);
+    padding:8px 16px;
+    border-radius:20px;
+    font-size:12px;
+    cursor:pointer;
+    backdrop-filter: blur(4px);
+    transition: all .3s ease;
+    z-index:5;
+  }
+  #restartBtn:hover{
+    background: rgba(255,111,165,0.35);
+    box-shadow: 0 0 15px rgba(255,111,165,.6);
+  }
+
+  @media (max-width:640px){
+    #layout{ flex-direction:column; }
+    #treeBox{ height:400px; width:100%; }
+  }
+</style>
+</head>
+<body>
+
+<button id="restartBtn">🔄 Reiniciar</button>
+
+<div id="wrapper">
+  <div id="layout">
+
+    <div id="textPanel">
+      <h1 id="titulo">Para el amor de mi vida:</h1>
+      <div id="message"></div>
+
+      <div id="counterLabel">Mi amor por ti comenzó hace<span class="tinyheart">💗</span></div>
+      <div id="counter">
+        <span><span class="num" id="d">0</span> días</span>
+        <span><span class="num" id="h">0</span> horas</span>
+        <span><span class="num" id="m">0</span> minutos</span>
+        <span><span class="num" id="s">0</span> segundos</span>
+      </div>
+    </div>
+
+    <div id="treeBox">
+      <canvas id="tree"></canvas>
+    </div>
+
+  </div>
+</div>
+
+<div id="hint">By Erick</div>
+
+<script>
+/* ============================================================
+   🔧 PERSONALIZA AQUÍ
+   ============================================================ */
+const TITULO   = "Para Maria Jose:";
+const MENSAJE  =
+`Contigo el tiempo se siente distinto: más lento cuando quiero quedarme, más rápido cuando estoy feliz.
+
+No necesito un motivo para amarte, pero si tuviera que darte uno, serías tú misma:
+tu forma de mirar, tu manera de cuidar, tu risa que todo lo arregla.
+Eres mi lugar seguro y mi persona favorita..`;
+
+// Fecha en la que "comenzó" el amor (año, mes-1, día, hora, min, seg)
+const FECHA_INICIO = new Date(2026, 2, 14, 0, 0, 0);
+
+/* ============================================================ */
+
+document.getElementById('titulo').textContent = TITULO;
+document.getElementById('message').textContent = MENSAJE;
+
+// ---------- Contador en vivo ----------
+function updateCounter(){
+  const now = new Date();
+  let diff = Math.max(0, now - FECHA_INICIO); // ms
+
+  const d = Math.floor(diff / (1000*60*60*24));
+  diff -= d * 1000*60*60*24;
+  const h = Math.floor(diff / (1000*60*60));
+  diff -= h * 1000*60*60;
+  const m = Math.floor(diff / (1000*60));
+  diff -= m * 1000*60;
+  const s = Math.floor(diff / 1000);
+
+  document.getElementById('d').textContent = d;
+  document.getElementById('h').textContent = h;
+  document.getElementById('m').textContent = m;
+  document.getElementById('s').textContent = s;
+}
+updateCounter();
+setInterval(updateCounter, 1000);
+
+/* ==================== ÁRBOL EN CANVAS ==================== */
+const canvas = document.getElementById('tree');
+const ctx = canvas.getContext('2d');
+let W, H, DPR;
+
+function rand(a,b){ return Math.random()*(b-a)+a; }
+
+// ---------- Estrellas de fondo ----------
+class Star{
+  constructor(){ this.reset(); }
+  reset(){
+    this.x = rand(0, W);
+    this.y = rand(0, H);
+    this.r = rand(0.3, 1.6);
+    this.a = rand(0.2, 1);
+    this.speed = rand(0.002, 0.02);
+  }
+  update(){
+    this.a += this.speed;
+    if(this.a > 1 || this.a < 0.15) this.speed *= -1;
+  }
+  draw(){
+    ctx.beginPath();
+    ctx.fillStyle = `rgba(255,255,255,${this.a})`;
+    ctx.arc(this.x, this.y, this.r, 0, Math.PI*2);
+    ctx.fill();
+  }
+}
+let stars = [];
+
+// ---------- Ramas creciendo (recursivo, estilo Alex DEV) ----------
+class Branch{
+  constructor(x1, y1, angle, length, depth, maxDepth){
+    this.x1 = x1; this.y1 = y1;
+    this.angle = angle;
+    this.length = length;
+    this.depth = depth;
+    this.maxDepth = maxDepth;
+    this.x2 = x1 + Math.cos(angle) * length;
+    this.y2 = y1 + Math.sin(angle) * length;
+    this.progress = 0;
+    this.growSpeed = rand(0.03, 0.06);
+    this.children = [];
+    this.spawned = false;
+    this.width = Math.max(1, (maxDepth - depth) * 1.5);
+  }
+  update(){
+    if(this.progress < 1){
+      this.progress += this.growSpeed;
+      if(this.progress > 1) this.progress = 1;
+    } else if(!this.spawned){
+      this.spawned = true;
+      if(this.depth < this.maxDepth){
+        const branches = this.depth < 2 ? 2 : (Math.random() > 0.35 ? 2 : 1);
+        for(let i=0; i<branches; i++){
+          const spread = rand(0.35, 0.7);
+          const newAngle = this.angle + (i === 0 ? -spread : spread) + rand(-0.12,0.12);
+          const newLength = this.length * rand(0.72, 0.85);
+          this.children.push(new Branch(this.x2, this.y2, newAngle, newLength, this.depth+1, this.maxDepth));
+        }
+      } else {
+        spawnHeartCluster(this.x2, this.y2);
+      }
+    }
+    this.children.forEach(c => c.update());
+  }
+  draw(){
+    const ex = this.x1 + (this.x2 - this.x1) * this.progress;
+    const ey = this.y1 + (this.y2 - this.y1) * this.progress;
+    const grad = ctx.createLinearGradient(this.x1, this.y1, ex, ey);
+    grad.addColorStop(0, '#173d2c');
+    grad.addColorStop(1, '#2fa37a');
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = this.width;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(this.x1, this.y1);
+    ctx.lineTo(ex, ey);
+    ctx.stroke();
+    this.children.forEach(c => c.draw());
+  }
+}
+
+// ---------- corazones (misma fórmula paramétrica) ----------
+function drawHeartShape(size){
+  ctx.beginPath();
+  for(let t=0; t<=Math.PI*2; t+=0.25){
+    const x = 16*Math.pow(Math.sin(t),3) * size;
+    const y = -(13*Math.cos(t) - 5*Math.cos(2*t) - 2*Math.cos(3*t) - Math.cos(4*t)) * size;
+    if(t===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+  }
+  ctx.closePath();
+}
+
+const PALETTE = ['#ff5da2','#ff8fc7','#ffd166','#ff9f45','#c2185b','#f06292','#ba68c8','#e91e63','#ff6f91','#ffd54f'];
+
+let heartCluster = [];
+let petals = [];
+
+function spawnHeartCluster(x, y){
+  const n = Math.floor(rand(4, 8));
+  for(let i=0;i<n;i++){
+    heartCluster.push({
+      x: x + rand(-16,16),
+      y: y + rand(-16,16),
+      size: rand(0.5, 1.0),
+      color: PALETTE[Math.floor(Math.random()*PALETTE.length)],
+      rot: rand(-0.4,0.4),
+      scale: 0,
+      floatOff: rand(0, Math.PI*2),
+      floatSpeed: rand(0.01,0.025)
+    });
+  }
+}
+
+function maybeSpawnPetal(){
+  if(Math.random() < 0.025 && heartCluster.length){
+    const p = heartCluster[Math.floor(Math.random()*heartCluster.length)];
+    petals.push({
+      x: p.x, y: p.y,
+      vx: rand(-0.25,0.25), vy: rand(0.35,0.8),
+      size: rand(3,6),
+      rot: rand(0,Math.PI*2), vr: rand(-0.02,0.02),
+      color: p.color, life: 1
+    });
+  }
+}
+
+let root;
+
+function buildScene(){
+  const baseX = W * 0.5;
+  const baseY = H * 0.94;
+  const trunkLength = Math.min(H, W) * 0.20;
+  root = new Branch(baseX, baseY, -Math.PI/2, trunkLength, 0, 6);
+  heartCluster = [];
+  petals = [];
+}
+
+function drawGround(){
+  const y = H*0.94;
+  const grad = ctx.createLinearGradient(0, y-10, 0, H);
+  grad.addColorStop(0, 'rgba(20,10,40,0)');
+  grad.addColorStop(1, 'rgba(10,5,25,0.9)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, y-10, W, H-(y-10));
+}
+
+function resizeCanvas(){
+  const rect = canvas.getBoundingClientRect();
+  DPR = window.devicePixelRatio || 1;
+  W = rect.width; H = rect.height;
+  canvas.width = W * DPR;
+  canvas.height = H * DPR;
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  stars = Array.from({length: 90}, () => new Star());
+  buildScene();
+}
+
+function animate(){
+  ctx.clearRect(0,0,W,H);
+
+  stars.forEach(s => { s.update(); s.draw(); });
+  drawGround();
+
+  root.update();
+  root.draw();
+
+  heartCluster.forEach(p=>{
+    if(p.scale < 1) p.scale = Math.min(1, p.scale + 0.03);
+    p.floatOff += p.floatSpeed;
+    const dy = Math.sin(p.floatOff) * 2.5;
+
+    ctx.save();
+    ctx.translate(p.x, p.y + dy);
+    ctx.rotate(p.rot);
+    ctx.scale(p.size*p.scale*0.3, p.size*p.scale*0.3);
+    drawHeartShape(1);
+    ctx.fillStyle = p.color;
+    ctx.shadowColor = p.color;
+    ctx.shadowBlur = 10;
+    ctx.globalAlpha = 0.95;
+    ctx.fill();
+    ctx.restore();
+  });
+
+  maybeSpawnPetal();
+  petals.forEach(pt=>{
+    pt.x += pt.vx; pt.y += pt.vy; pt.rot += pt.vr;
+    if(pt.y > H+10) pt.life = 0;
+    ctx.save();
+    ctx.translate(pt.x, pt.y);
+    ctx.rotate(pt.rot);
+    ctx.globalAlpha = 0.75;
+    ctx.fillStyle = pt.color;
+    ctx.beginPath();
+    ctx.ellipse(0,0,pt.size*0.6,pt.size,0,0,Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  });
+  petals = petals.filter(pt=>pt.life>0);
+
+  requestAnimationFrame(animate);
+}
+
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+animate();
+
+// ---------- Reinicio ----------
+document.getElementById('restartBtn').addEventListener('click', ()=>{
+  buildScene();
+});
+</script>
+</body>
+</html>
